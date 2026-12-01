@@ -100,6 +100,18 @@ details.sec[open]>summary::after{content:"\2212"}
 .lock button:disabled{opacity:.6;cursor:wait}
 .lock .err{color:#ef6b6b;font-size:13px;min-height:18px;margin:10px 0 0}
 .signout{background:none;border:0;color:var(--mute,#9a9a9a);font:500 12px Inter,sans-serif;text-decoration:underline;cursor:pointer;padding:0;margin-left:8px}
+.salebox{border-color:var(--med)}
+.salebox summary h2{color:var(--med)}
+.salenote{margin:0 0 12px;color:var(--ink);max-width:75ch}
+.salelist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.salelist li{display:grid;grid-template-columns:44px 1fr auto;gap:12px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.salelist .mini img{width:44px;height:44px;object-fit:cover;display:block}
+.salelist em{display:block;font-style:normal;color:var(--muted);font-size:13px;margin-top:2px}
+.salelist .nums{text-align:right;display:grid}
+.salelist .nums b{font-size:20px}
+.salelist .nums small,.salelist .nums s{font-size:12px;color:var(--muted)}
+.stag{display:inline-block;margin:6px 0 2px;padding:2px 6px;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#121212;background:var(--med);border-radius:2px}
+i.sl{font-style:normal;font-size:10px;font-weight:700;text-transform:uppercase;color:#121212;background:var(--med);padding:1px 4px;border-radius:2px;margin-left:4px}
 </style>
 </head><body>
 
@@ -148,7 +160,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const pct=x=>Math.round(x)+'%';
 const fmtD=s=>{try{return new Date(s+'T12:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})}catch(e){return s}};
 function ordDen(p,d){return p.made!=='L'&&d>0&&d<275?300:d}
-function rows(cid,cp){const r=R[cid];if(!r)return [];return r.products.filter(p=>p.res&&p.res[cp]!=null&&p.res[cp]!==''&&+p.u>0).map(p=>{const raw=cp==='m6'?(p.rsnew?+p.u:(+p.u||0)+(+p.rs||0)):+p.u,den=ordDen(p,raw),sold=Math.min(+p.res[cp],den),st=sold/den*100,b=BM[cp];return {p,den,sold,st,ord:den!==raw,out:st>=b[0]?'strong':st<b[1]?'weak':'middle'}})}
+function rows(cid,cp){const r=R[cid];if(!r)return [];return r.products.filter(p=>p.res&&p.res[cp]!=null&&p.res[cp]!==''&&+p.u>0).map(p=>{const raw=cp==='m6'?(p.rsnew?+p.u:(+p.u||0)+(+p.rs||0)):+p.u,den=ordDen(p,raw),sold=Math.min(+p.res[cp],den),all=sold/den*100,su=Math.min(sold,(p.sale&&p.sale.u&&+p.sale.u[cp])||0),st=su?(sold-su)/den*100:all,b=BM[cp];return {p,den,sold,st,all,su,sf:su?p.sale.from:null,ord:den!==raw,out:st>=b[0]?'strong':st<b[1]?'weak':'middle'}})}
 function sum(rs){const u=rs.reduce((a,r)=>a+r.den,0),s=rs.reduce((a,r)=>a+r.sold,0);return {units:u,sold:s,st:u?s/u*100:0,styles:rs.length,strong:rs.filter(r=>r.out==='strong').length,weak:rs.filter(r=>r.out==='weak').length}}
 function cols(){return Object.entries(R).sort((a,b)=>String(b[1].launch).localeCompare(String(a[1].launch)))}
 function avail(cid){const r=R[cid];return CPS.map(([k])=>k).filter(k=>rows(cid,k).length||(r.reviews&&r.reviews[k]))}
@@ -175,13 +187,15 @@ async function draw(){
  <div class="sub"><span>${me.styles} styles · ${me.units.toLocaleString('en-GB')} units${cp==='m6'?' incl. restocks':''}</span><span class="st" style="color:${sc}">${esc(status)}</span></div>
  <p class="verdict" style="--c:${sc}">${D&&D.kind==='v2'&&D.verdict?esc(D.verdict):`<b>${pct(me.st)} sold at ${esc(CPN[cp])}</b>${prev.length?', against '+prev.map(x=>pct(x.st)+' for '+esc(x.name)).join(' and ')+'.':'.'}`}</p>
  <div class="score">${scCard('Sold','st',x=>pct(x.st))}${scCard('Strong styles','strong',x=>x.strong+' of '+x.styles)}${scCard('Weak styles','weak',x=>x.weak+' of '+x.styles)}</div>`;
+ const sl=rs.filter(x=>x.su);
+ if(sl.length)h+=`<details class="sec salebox" open><summary><h2>Went into sale</h2><span>${sl.length} style${sl.length===1?'':'s'} were marked down before ${esc(CPN[cp])}</span></summary><div class="body"><p class="salenote">Sale units are not full-price demand. These styles are judged on what sold at full price only, so don't read their total sell-through as a reason to repeat them.</p><ul class="salelist">${sl.map(x=>`<li><span class="mini">${im(cid,x.p)}</span><span><b>${esc(x.p.n)}</b><em>In sale from ${esc(fmtD(x.sf))}. ${x.su.toLocaleString('en-GB')} of the ${x.sold.toLocaleString('en-GB')} sold were sale units.</em></span><span class="nums"><b>${pct(x.st)}</b><small>at full price</small><s>${pct(x.all)} incl. sale</s></span></li>`).join('')}</ul></div></details>`;
  h+=`<details class="sec" open><summary><h2>What happened</h2><span>${D?'The written review':'Not written yet'}</span></summary><div class="body">`;
  if(!D)h+='<p class="empty">The written review for '+esc(CPN[cp])+' hasn\'t been done yet.</p>';
  else if(D.kind==='v2')h+=`<div class="story"><div class="lead">${D.story.map(t=>'<p>'+esc(t)+'</p>').join('')}</div><ul class="finds">${D.findings.map(f=>`<li style="--c:${f.tone==='good'?'var(--low)':f.tone==='bad'?'var(--high)':'var(--med)'}"><b>${esc(f.title)}</b>${f.detail?'<span>'+esc(f.detail)+'</span>':''}</li>`).join('')}</ul></div>`;
  else h+=`<div class="txt">${mdText(D.text)}</div>`;
  h+='</div></details>';
- if(rs.length){h+=`<details class="sec" open><summary><h2>Every product, best to worst</h2><span>Bar = % of units sold. Gold line = the ${b[0]}% strong mark at ${esc(CPN[cp])}</span></summary><div class="body"><div class="wall">${rs.map(x=>`<div class="tile" style="--c:${OUT[x.out][1]}"><div class="ph">${im(cid,x.p)}</div><div class="tb"><div class="nm">${esc(x.p.n)}</div><div class="bar"><i style="width:${Math.min(100,x.st)}%"></i><u style="left:${b[0]}%"></u></div><div class="row"><b>${pct(x.st)}</b><span>${OUT[x.out][0]}</span></div><div class="meta">${x.p.pr?'£'+esc(x.p.pr)+' · ':''}${x.sold.toLocaleString('en-GB')} of ${x.den.toLocaleString('en-GB')}${x.ord?' ordered':''}</div></div></div>`).join('')}</div></div></details>`;
-  h+=`<details class="sec" open><summary><h2>Keep, fix, kill</h2><span>What we do with each style next time</span></summary><div class="body"><div class="kfk">${KFK.map(([k,t,o,dsc])=>{const L=rs.filter(x=>x.out===o);return `<div class="kc" style="--c:${OUT[o][1]}"><h3>${t} ${L.length}</h3><p class="dsc">${dsc}</p>${D&&D.kind==='v2'&&D[k]?'<p class="why">'+esc(D[k])+'</p>':''}<ul>${L.map(x=>`<li><span class="mini">${im(cid,x.p)}</span><span>${esc(x.p.n)}</span><b>${pct(x.st)}</b></li>`).join('')||'<li><span>None</span></li>'}</ul></div>`}).join('')}</div></div></details>`}
+ if(rs.length){h+=`<details class="sec" open><summary><h2>Every product, best to worst</h2><span>Bar = % of units sold at full price. Gold line = the ${b[0]}% strong mark at ${esc(CPN[cp])}</span></summary><div class="body"><div class="wall">${rs.map(x=>`<div class="tile" style="--c:${OUT[x.out][1]}"><div class="ph">${im(cid,x.p)}</div><div class="tb"><div class="nm">${esc(x.p.n)}</div><div class="bar"><i style="width:${Math.min(100,x.st)}%"></i><u style="left:${b[0]}%"></u></div><div class="row"><b>${pct(x.st)}</b><span>${OUT[x.out][0]}</span></div>${x.su?`<div class="stag">In sale · ${pct(x.all)} incl. sale</div>`:''}<div class="meta">${x.p.pr?'£'+esc(x.p.pr)+' · ':''}${(x.sold-x.su).toLocaleString('en-GB')}${x.su?' full price':''} of ${x.den.toLocaleString('en-GB')}${x.ord?' ordered':''}</div></div></div>`).join('')}</div></div></details>`;
+  h+=`<details class="sec" open><summary><h2>Keep, fix, kill</h2><span>What we do with each style next time</span></summary><div class="body"><div class="kfk">${KFK.map(([k,t,o,dsc])=>{const L=rs.filter(x=>x.out===o);return `<div class="kc" style="--c:${OUT[o][1]}"><h3>${t} ${L.length}</h3><p class="dsc">${dsc}</p>${D&&D.kind==='v2'&&D[k]?'<p class="why">'+esc(D[k])+'</p>':''}<ul>${L.map(x=>`<li><span class="mini">${im(cid,x.p)}</span><span>${esc(x.p.n)}${x.su?' <i class="sl">sale</i>':''}</span><b>${pct(x.st)}</b></li>`).join('')||'<li><span>None</span></li>'}</ul></div>`}).join('')}</div></div></details>`}
  sheet.innerHTML=h;
  $('foot').textContent='Updated from the Collection Tracker '+new Date(r.at||Date.now()).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+'. Factory styles still waiting on stock are judged on the 300 ordered.';
 }
